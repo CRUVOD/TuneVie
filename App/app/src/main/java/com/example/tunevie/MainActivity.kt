@@ -71,6 +71,11 @@ import com.example.tunevie.viewmodel.SongCollectionViewModelFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 enum class MainTab {
     NOW_PLAYING,
@@ -232,21 +237,21 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    fun TunevieApp(playbackViewModel: PlaybackViewModel,
-                   songCollectionViewModel: SongCollectionViewModel,
-                   playlistViewModel: PlaylistViewModel,
-                   albumViewModel: AlbumViewModel,
-                   artistViewModel: ArtistViewModel,
-                   collectionsViewModel : CollectionsViewModel,
-                   collectionDetailViewModel : CollectionDetailViewModel,
-                   genreViewModel : GenreViewModel,
-                   searchViewModel: SearchViewModel,
-                   settingsViewModel : SettingsViewModel,
-                   songActionFactory: SongActionFactory)
-    {
+    fun TunevieApp(
+        playbackViewModel: PlaybackViewModel,
+        songCollectionViewModel: SongCollectionViewModel,
+        playlistViewModel: PlaylistViewModel,
+        albumViewModel: AlbumViewModel,
+        artistViewModel: ArtistViewModel,
+        collectionsViewModel: CollectionsViewModel,
+        collectionDetailViewModel: CollectionDetailViewModel,
+        genreViewModel: GenreViewModel,
+        searchViewModel: SearchViewModel,
+        settingsViewModel: SettingsViewModel,
+        songActionFactory: SongActionFactory
+    ) {
         var navigationHistory by remember {
             mutableStateOf(
                 listOf(
@@ -259,87 +264,112 @@ class MainActivity : ComponentActivity() {
         }
 
         val activity = LocalContext.current as? Activity
-
         val currentState = navigationHistory.last()
-
         val selectedTab = currentState.tab
-
         val overlayScreen = currentState.overlay
 
-        val queueListState = rememberLazyListState()
+        val initialPage = tabs.indexOfFirst { it.tab == selectedTab }.coerceAtLeast(0)
+        val pagerState = rememberPagerState(
+            initialPage = initialPage,
+            pageCount = { tabs.size }
+        )
+        val coroutineScope = rememberCoroutineScope()
 
+        val queueListState = rememberLazyListState()
         val defaultSongActions = songActionFactory.defaultActions()
 
         val collectionActions =
-            when (val mode = songCollectionViewModel.uiState.actionMode)
-            {
+            when (val mode = songCollectionViewModel.uiState.actionMode) {
                 SongActionMode.Generic ->
-                    songActionFactory
-                        .defaultActions()
+                    songActionFactory.defaultActions()
 
                 is SongActionMode.Playlist ->
-                    songActionFactory
-                        .playlistActions(playlistId = mode.playlistId, editable = mode.editable)
+                    songActionFactory.playlistActions(
+                        playlistId = mode.playlistId,
+                        editable = mode.editable
+                    )
             }
 
         val queueActions = songActionFactory.queueActions()
 
-        fun navigateTo(tab: MainTab)
-        {
-            if (selectedTab == tab && overlayScreen == OverlayScreen.NONE)
-            {
+        fun navigateTo(tab: MainTab) {
+            val targetIndex = tabs.indexOfFirst { it.tab == tab }
+            if (targetIndex != -1 && pagerState.currentPage != targetIndex) {
+                coroutineScope.launch {
+                    pagerState.animateScrollToPage(targetIndex)
+                }
+            }
+
+            if (selectedTab == tab && overlayScreen == OverlayScreen.NONE) {
                 return
             }
 
-            navigationHistory +=
-                NavigationState(
-                    tab = tab,
-                    overlay = OverlayScreen.NONE
-                )
+            navigationHistory += NavigationState(
+                tab = tab,
+                overlay = OverlayScreen.NONE
+            )
         }
 
-        fun openOverlay(overlay: OverlayScreen)
-        {
-            navigationHistory +=
-                NavigationState(
-                    tab = selectedTab,
-                    overlay = overlay
-                )
+        fun openOverlay(overlay: OverlayScreen) {
+            navigationHistory += NavigationState(
+                tab = selectedTab,
+                overlay = overlay
+            )
+        }
+
+        // Sync back-stack / tab state when the user finishes swiping to a new page
+        LaunchedEffect(pagerState.currentPage, overlayScreen) {
+            if (overlayScreen == OverlayScreen.NONE) {
+                val swipedTab = tabs[pagerState.currentPage].tab
+                if (swipedTab != selectedTab) {
+                    navigationHistory += NavigationState(
+                        tab = swipedTab,
+                        overlay = OverlayScreen.NONE
+                    )
+                }
+            }
         }
 
         BackHandler {
-            if (navigationHistory.size > 1)
-            {
-                navigationHistory =
-                    navigationHistory.dropLast(1)
-            }
-            else
-            {
+            if (navigationHistory.size > 1) {
+                val previousHistory = navigationHistory.dropLast(1)
+                navigationHistory = previousHistory
+                val previousTabIndex = tabs.indexOfFirst { it.tab == previousHistory.last().tab }
+                if (previousTabIndex != -1 && pagerState.currentPage != previousTabIndex) {
+                    coroutineScope.launch {
+                        pagerState.animateScrollToPage(previousTabIndex)
+                    }
+                }
+            } else {
                 activity?.finish()
             }
         }
+
+        val activeTabIndex = tabs.indexOfFirst { it.tab == selectedTab }.coerceAtLeast(0)
 
         Scaffold(
             topBar = {
                 TopAppBar(
                     title = {
-                        TabRow(
-                            selectedTabIndex = tabs.indexOfFirst { it.tab == selectedTab }) {
+                        TabRow(selectedTabIndex = activeTabIndex) {
                             tabs.forEach { item ->
-                                Tab(selected = selectedTab == item.tab,
+                                Tab(
+                                    selected = selectedTab == item.tab,
                                     onClick = { navigateTo(item.tab) },
-                                    icon = { Icon(imageVector = item.icon, contentDescription = item.contentDescription) }
+                                    icon = {
+                                        Icon(
+                                            imageVector = item.icon,
+                                            contentDescription = item.contentDescription
+                                        )
+                                    }
                                 )
                             }
                         }
-                    },
+                    }
                 )
             }
-        )
-        {
-            padding ->
-            when (overlayScreen)
-            {
+        ) { padding ->
+            when (overlayScreen) {
                 OverlayScreen.COLLECTION_DETAIL -> {
                     CollectionDetailScreen(
                         modifier = Modifier.padding(padding),
@@ -350,10 +380,12 @@ class MainActivity : ComponentActivity() {
                             playlistViewModel.loadPlaylist(playlist)
                             openOverlay(OverlayScreen.SONG_COLLECTION)
                         },
-                        onCreatePlaylist = {collectionDetailViewModel.createPlaylist(it)},
-                        onRenamePlaylist = { id, name -> playlistViewModel.renamePlaylist(id, name)},
+                        onCreatePlaylist = { collectionDetailViewModel.createPlaylist(it) },
+                        onRenamePlaylist = { id, name -> playlistViewModel.renamePlaylist(id, name) },
                         onDeletePlaylist = { playlistViewModel.deletePlaylist(it) },
-                        onMovePlaylist = {playlistId, collectionId -> playlistViewModel.movePlaylistToCollection(playlistId, collectionId)}
+                        onMovePlaylist = { playlistId, collectionId ->
+                            playlistViewModel.movePlaylistToCollection(playlistId, collectionId)
+                        }
                     )
                 }
 
@@ -370,14 +402,18 @@ class MainActivity : ComponentActivity() {
                         collections = collectionsViewModel.collectionsWithPlaylists,
                         onSortOptionSelected = { option -> songCollectionViewModel.setSortOption(option) },
                         onToggleSortDirection = { songCollectionViewModel.toggleSortDirection() },
-                        onSearchQueryChanged = {query -> songCollectionViewModel.setSearchQuery(query)},
+                        onSearchQueryChanged = { query -> songCollectionViewModel.setSearchQuery(query) },
                         actions = collectionActions,
-                        onPlay = { queue, song -> playbackViewModel.playSong(queue, song, collectionMetadata) },
-                        onAddSongToPlaylist = { playlistId, songId -> playlistViewModel.addSongToPlaylist(playlistId, songId) },
+                        onPlay = { queue, song ->
+                            playbackViewModel.playSong(queue, song, collectionMetadata)
+                        },
+                        onAddSongToPlaylist = { playlistId, songId ->
+                            playlistViewModel.addSongToPlaylist(playlistId, songId)
+                        },
                         onQueueAll = { songs -> playbackViewModel.addAllToQueue(songs, collectionMetadata) },
                         onShuffleAll = { songs -> playbackViewModel.playShuffled(songs, collectionMetadata) },
                         headerContent = {
-                            when (val type = songCollectionViewModel.uiState.type) {
+                            when (songCollectionViewModel.uiState.type) {
                                 is SongCollectionType.Album -> {
                                     AlbumHeader(artworkPath = songCollectionViewModel.uiState.headerArtworkPath)
                                 }
@@ -387,128 +423,149 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                OverlayScreen.NONE ->
-                {
-                    when (selectedTab) {
-                        MainTab.NOW_PLAYING -> {
-                            PlayerScreen(
-                                modifier = Modifier.padding(padding),
-                                state = playbackViewModel.nowPlayingState,
-                                onArtistSelected = {artist ->
-                                    songCollectionViewModel.loadArtist(artist)
-                                    openOverlay(OverlayScreen.SONG_COLLECTION)},
-                                onAlbumSelected = { album ->
-                                    songCollectionViewModel.loadAlbum(album)
-                                    openOverlay(OverlayScreen.SONG_COLLECTION)},
-                                onPause = { playbackViewModel.pause() },
-                                onResume = { playbackViewModel.resume() },
-                                onNext = { playbackViewModel.next() },
-                                onPrevious = { playbackViewModel.previous() },
-                                onSeek = { playbackViewModel.seekTo(it) },
-                                onOpenQueue = { navigateTo(MainTab.QUEUE) },
-                                onCycleRepeatMode = { playbackViewModel.cycleRepeatMode() }
-                            )
-                        }
-                        MainTab.QUEUE -> {
-                            QueueScreen(
-                                modifier = Modifier.padding(padding),
-                                uiState = playbackViewModel.queueUiState,
-                                listState = queueListState,
-                                collections = collectionsViewModel.collectionsWithPlaylists,
-                                actions = queueActions,
-                                sessions = playbackViewModel.sessions,
-                                activeSessionId = playbackViewModel.activeSessionId,
-                                onSwitchSession = {id -> playbackViewModel.switchSession(id)},
-                                onPlay = { queue, song -> playbackViewModel.playSongFromQueue(queue, song) },
-                                onAddSongToPlaylist = { playlistId, songId -> playlistViewModel.addSongToPlaylist(playlistId, songId) },
-                                onMoveQueueItem = { from, to -> playbackViewModel.moveQueueItem(from, to) },
-                                onRemoveQueueItem = {id -> playbackViewModel.removeQueueItem(id)},
-                                onShuffleUpcoming = { playbackViewModel.shuffleUpcoming() },
-                                onClearUpcomingQueue = { playbackViewModel.clearUpcomingQueue() },
-                                onRenameQueue = { id, name -> playbackViewModel.renameSession(id, name) },
-                                onDeleteQueue = { session -> playbackViewModel.deleteSession(session) }
-                            )
-                        }
-                        MainTab.COLLECTIONS -> {
-                            CollectionsScreen(
-                                modifier = Modifier.padding(padding),
-                                collections = collectionsViewModel.collections,
-                                onCollectionSelected = {
-                                    collectionDetailViewModel.loadCollection(it)
-                                    openOverlay(OverlayScreen.COLLECTION_DETAIL) },
-                                onCreateCollection = { collectionsViewModel.createCollection(it) },
-                                onRenameCollection = {id, name -> collectionsViewModel.renameCollection(id, name)},
-                                onDeleteCollection = { collection -> collectionsViewModel.deleteCollection(collection)}
-                            )
-                        }
-                        MainTab.ARTISTS -> {
-                            ArtistsScreen(
-                                modifier = Modifier.padding(padding),
-                                artists =  artistViewModel.artists,
-                                onArtistSelected = { artist ->
-                                    songCollectionViewModel.loadArtist(artist)
-                                    openOverlay(OverlayScreen.SONG_COLLECTION)
-                                }
-                            )
-                        }
-                        MainTab.ALBUMS -> {
-                            AlbumsScreen(
-                                modifier = Modifier.padding(padding),
-                                albums = albumViewModel.albums,
-                                onAlbumSelected = { album ->
-                                    songCollectionViewModel.loadAlbum(album)
-                                    openOverlay(OverlayScreen.SONG_COLLECTION)
-                                }
-                            )
-                        }
-                        MainTab.SEARCH -> {
-                            SearchScreen(
-                                modifier = Modifier.padding(padding),
-                                uiState = searchViewModel.uiState,
-                                collections = collectionsViewModel.collectionsWithPlaylists,
-                                actions = defaultSongActions,
-                                onAddSongToPlaylist = { playlistId, songId -> playlistViewModel.addSongToPlaylist(playlistId, songId) },
-                                onQueryChanged = { query -> searchViewModel.updateQuery(query) },
-                                onFilterChanged = {filter -> searchViewModel.setFilter(filter)},
-                                onSongSelected = { queue, song -> playbackViewModel.playSong(queue, song,
-                                    metadata = QueueMetadata(name = searchViewModel.uiState.query, origin = QueueOrigin.Search))},
-                                onArtistSelected = { artist ->
-                                    songCollectionViewModel.loadArtist(artist)
-                                    openOverlay(OverlayScreen.SONG_COLLECTION)
-                                },
-                                onAlbumSelected = { album ->
-                                    songCollectionViewModel.loadAlbum(album)
-                                    openOverlay(OverlayScreen.SONG_COLLECTION)
-                                },
-                                onPlaylistSelected = { playlist ->
-                                    songCollectionViewModel.loadPlaylist(playlist)
-                                    openOverlay(OverlayScreen.SONG_COLLECTION)
-                                },
-                                onGenreSelected = {genre ->
-                                    songCollectionViewModel.loadGenre(genre)
-                                    openOverlay(OverlayScreen.SONG_COLLECTION)
-                                }
-                            )
-                        }
-                        MainTab.GENRES -> {
-                            GenreScreen(
-                                modifier = Modifier.padding(padding),
-                                genres = genreViewModel.genres,
-                                onGenreSelected = { genre ->
-                                    songCollectionViewModel.loadGenre(genre)
-                                    openOverlay(OverlayScreen.SONG_COLLECTION)
-                                }
-                            )
-                        }
-                        MainTab.SETTINGS -> {
-                            SettingsScreen(
-                                modifier = Modifier.padding(padding),
-                                uiState = settingsViewModel.uiState,
-                                syncState = settingsViewModel.syncState,
-                                onSyncLibrary = { settingsViewModel.syncLibrary() },
-                                onApiBaseUrlChanged = { settingsViewModel.updateApiBaseUrl(it) },
-                                onPlayCountThresholdChanged = { settingsViewModel.setPlayCountThreshold(it) }
-                            )
+                OverlayScreen.NONE -> {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.padding(padding),
+                        beyondViewportPageCount = 1
+                    ) { pageIndex ->
+                        when (tabs[pageIndex].tab) {
+                            MainTab.NOW_PLAYING -> {
+                                PlayerScreen(
+                                    state = playbackViewModel.nowPlayingState,
+                                    onArtistSelected = { artist ->
+                                        songCollectionViewModel.loadArtist(artist)
+                                        openOverlay(OverlayScreen.SONG_COLLECTION)
+                                    },
+                                    onAlbumSelected = { album ->
+                                        songCollectionViewModel.loadAlbum(album)
+                                        openOverlay(OverlayScreen.SONG_COLLECTION)
+                                    },
+                                    onPause = { playbackViewModel.pause() },
+                                    onResume = { playbackViewModel.resume() },
+                                    onNext = { playbackViewModel.next() },
+                                    onPrevious = { playbackViewModel.previous() },
+                                    onSeek = { playbackViewModel.seekTo(it) },
+                                    onOpenQueue = { navigateTo(MainTab.QUEUE) },
+                                    onCycleRepeatMode = { playbackViewModel.cycleRepeatMode() }
+                                )
+                            }
+
+                            MainTab.QUEUE -> {
+                                QueueScreen(
+                                    uiState = playbackViewModel.queueUiState,
+                                    listState = queueListState,
+                                    collections = collectionsViewModel.collectionsWithPlaylists,
+                                    actions = queueActions,
+                                    sessions = playbackViewModel.sessions,
+                                    activeSessionId = playbackViewModel.activeSessionId,
+                                    onSwitchSession = { id -> playbackViewModel.switchSession(id) },
+                                    onPlay = { queue, song -> playbackViewModel.playSongFromQueue(queue, song) },
+                                    onAddSongToPlaylist = { playlistId, songId ->
+                                        playlistViewModel.addSongToPlaylist(playlistId, songId)
+                                    },
+                                    onMoveQueueItem = { from, to -> playbackViewModel.moveQueueItem(from, to) },
+                                    onRemoveQueueItem = { id -> playbackViewModel.removeQueueItem(id) },
+                                    onShuffleUpcoming = { playbackViewModel.shuffleUpcoming() },
+                                    onClearUpcomingQueue = { playbackViewModel.clearUpcomingQueue() },
+                                    onRenameQueue = { id, name -> playbackViewModel.renameSession(id, name) },
+                                    onDeleteQueue = { session -> playbackViewModel.deleteSession(session) }
+                                )
+                            }
+
+                            MainTab.COLLECTIONS -> {
+                                CollectionsScreen(
+                                    collections = collectionsViewModel.collections,
+                                    onCollectionSelected = {
+                                        collectionDetailViewModel.loadCollection(it)
+                                        openOverlay(OverlayScreen.COLLECTION_DETAIL)
+                                    },
+                                    onCreateCollection = { collectionsViewModel.createCollection(it) },
+                                    onRenameCollection = { id, name -> collectionsViewModel.renameCollection(id, name) },
+                                    onDeleteCollection = { collection ->
+                                        collectionsViewModel.deleteCollection(collection)
+                                    }
+                                )
+                            }
+
+                            MainTab.ARTISTS -> {
+                                ArtistsScreen(
+                                    artists = artistViewModel.artists,
+                                    onArtistSelected = { artist ->
+                                        songCollectionViewModel.loadArtist(artist)
+                                        openOverlay(OverlayScreen.SONG_COLLECTION)
+                                    }
+                                )
+                            }
+
+                            MainTab.ALBUMS -> {
+                                AlbumsScreen(
+                                    albums = albumViewModel.albums,
+                                    onAlbumSelected = { album ->
+                                        songCollectionViewModel.loadAlbum(album)
+                                        openOverlay(OverlayScreen.SONG_COLLECTION)
+                                    }
+                                )
+                            }
+
+                            MainTab.SEARCH -> {
+                                SearchScreen(
+                                    uiState = searchViewModel.uiState,
+                                    collections = collectionsViewModel.collectionsWithPlaylists,
+                                    actions = defaultSongActions,
+                                    onAddSongToPlaylist = { playlistId, songId ->
+                                        playlistViewModel.addSongToPlaylist(playlistId, songId)
+                                    },
+                                    onQueryChanged = { query -> searchViewModel.updateQuery(query) },
+                                    onFilterChanged = { filter -> searchViewModel.setFilter(filter) },
+                                    onSongSelected = { queue, song ->
+                                        playbackViewModel.playSong(
+                                            queue,
+                                            song,
+                                            metadata = QueueMetadata(
+                                                name = searchViewModel.uiState.query,
+                                                origin = QueueOrigin.Search
+                                            )
+                                        )
+                                    },
+                                    onArtistSelected = { artist ->
+                                        songCollectionViewModel.loadArtist(artist)
+                                        openOverlay(OverlayScreen.SONG_COLLECTION)
+                                    },
+                                    onAlbumSelected = { album ->
+                                        songCollectionViewModel.loadAlbum(album)
+                                        openOverlay(OverlayScreen.SONG_COLLECTION)
+                                    },
+                                    onPlaylistSelected = { playlist ->
+                                        songCollectionViewModel.loadPlaylist(playlist)
+                                        openOverlay(OverlayScreen.SONG_COLLECTION)
+                                    },
+                                    onGenreSelected = { genre ->
+                                        songCollectionViewModel.loadGenre(genre)
+                                        openOverlay(OverlayScreen.SONG_COLLECTION)
+                                    }
+                                )
+                            }
+
+                            MainTab.GENRES -> {
+                                GenreScreen(
+                                    genres = genreViewModel.genres,
+                                    onGenreSelected = { genre ->
+                                        songCollectionViewModel.loadGenre(genre)
+                                        openOverlay(OverlayScreen.SONG_COLLECTION)
+                                    }
+                                )
+                            }
+
+                            MainTab.SETTINGS -> {
+                                SettingsScreen(
+                                    uiState = settingsViewModel.uiState,
+                                    syncState = settingsViewModel.syncState,
+                                    onSyncLibrary = { settingsViewModel.syncLibrary() },
+                                    onApiBaseUrlChanged = { settingsViewModel.updateApiBaseUrl(it) },
+                                    onPlayCountThresholdChanged = { settingsViewModel.setPlayCountThreshold(it) }
+                                )
+                            }
                         }
                     }
                 }

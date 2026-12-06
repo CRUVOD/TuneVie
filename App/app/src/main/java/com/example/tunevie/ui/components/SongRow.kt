@@ -1,96 +1,44 @@
-package com.example.tunevie.ui.screens
+package com.example.tunevie.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import com.example.tunevie.ui.components.states.SongListUiState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.tunevie.data.playlists.CollectionWithPlaylists
 import com.example.tunevie.data.remote.LocalSong
-import com.example.tunevie.data.remote.SyncState
-import com.example.tunevie.ui.components.ArtworkImage
-import com.example.tunevie.ui.components.SongAction
-import com.example.tunevie.ui.components.SongListContent
-import com.example.tunevie.ui.components.dialogs.SyncProgressDialog
-import com.example.tunevie.ui.components.formatDuration
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
-@Composable
-fun SongListScreen(
-    uiState: SongListUiState,
-    syncState: SyncState,
-    collections: List<CollectionWithPlaylists>,
-    onPlay: (
-        queue: List<LocalSong>,
-        song: LocalSong
-    ) -> Unit,
-    onAddSongToPlaylist: (Long, String) -> Unit,
-    searchQuery: String,
-    onSearchQueryChanged: (String) -> Unit,
-    songActions: List<SongAction>,
-    modifier: Modifier = Modifier)
-{
-    SyncProgressDialog(syncState)
-
-    Column(
-        modifier = modifier
-    ) {
-        when (uiState) {
-            SongListUiState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
-            is SongListUiState.Error -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = uiState.message)
-                }
-            }
-            is SongListUiState.Success -> {
-                SongListContent(
-                    songs = uiState.songs,
-                    queue = uiState.songs,
-                    collections = collections,
-                    actions = songActions,
-                    onPlay = onPlay,
-                    onAddSongToPlaylist = onAddSongToPlaylist,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
 
 @Composable
 fun SongRow(
@@ -101,12 +49,11 @@ fun SongRow(
     isHighlighted: Boolean = false,
     dragHandle: (@Composable () -> Unit)? = null,
     isDragging: Boolean = false,
-    compact: Boolean = false
+    compact: Boolean = false,
+    onArtworkSwipeDismiss: (() -> Unit)? = null
 ) {
-    val artworkSize =
-        if (compact) 42.dp else 48.dp
-    val artworkSpacing =
-        if (compact) 8.dp else 12.dp
+    val artworkSize = if (compact) 42.dp else 48.dp
+    val artworkSpacing = if (compact) 8.dp else 12.dp
     val shape = RoundedCornerShape(8.dp)
     val borderModifier = if (isHighlighted) {
         Modifier.border(
@@ -118,9 +65,15 @@ fun SongRow(
         Modifier
     }
 
+    val screenWidthPx = LocalWindowInfo.current.containerSize.width.toFloat()
+    val dismissThresholdPx = screenWidthPx * 0.35f
+    val coroutineScope = rememberCoroutineScope()
+    val artworkOffsetX = remember(song.id) { Animatable(0f) }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .offset { IntOffset(artworkOffsetX.value.roundToInt(), 0) }
             .shadow(
                 elevation = if (isDragging) 8.dp else 0.dp,
                 shape = shape
@@ -130,7 +83,7 @@ fun SongRow(
                 if (isDragging) {
                     MaterialTheme.colorScheme.surfaceContainerHigh
                 } else {
-                    Color.Transparent
+                    MaterialTheme.colorScheme.surface
                 }
             )
             .then(borderModifier)
@@ -138,15 +91,55 @@ fun SongRow(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-
         dragHandle?.invoke()
 
         Spacer(Modifier.width(8.dp))
 
-        ArtworkImage(
-            artworkPath = song.artworkPath,
-            modifier = Modifier.size(artworkSize).clip(RoundedCornerShape(6.dp))
-        )
+        Box(
+            modifier = Modifier.then(
+                if (onArtworkSwipeDismiss != null && !isDragging) {
+                    Modifier.pointerInput(song.id, dismissThresholdPx) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                val shouldDismiss = artworkOffsetX.value >= dismissThresholdPx
+                                coroutineScope.launch {
+                                    if (shouldDismiss) {
+                                        artworkOffsetX.animateTo(screenWidthPx)
+                                        onArtworkSwipeDismiss()
+                                    } else {
+                                        artworkOffsetX.animateTo(0f)
+                                    }
+                                }
+                            },
+                            onDragCancel = {
+                                coroutineScope.launch {
+                                    artworkOffsetX.animateTo(0f)
+                                }
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                                if (dragAmount > 0f || artworkOffsetX.value > 0f) {
+                                    change.consume()
+                                    val next = (artworkOffsetX.value + dragAmount)
+                                        .coerceIn(0f, screenWidthPx)
+                                    coroutineScope.launch {
+                                        artworkOffsetX.snapTo(next)
+                                    }
+                                }
+                            }
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            )
+        ) {
+            ArtworkImage(
+                artworkPath = song.artworkPath,
+                modifier = Modifier
+                    .size(artworkSize)
+                    .clip(RoundedCornerShape(6.dp))
+            )
+        }
 
         Spacer(Modifier.width(artworkSpacing))
 

@@ -18,7 +18,6 @@ import com.example.tunevie.data.remote.GenreSummary
 import com.example.tunevie.data.remote.LocalSong
 import com.example.tunevie.ui.components.states.SearchFilter
 import com.example.tunevie.ui.components.states.SearchUiState
-import com.example.tunevie.ui.screens.SongRow
 
 @Composable
 fun SearchResultsContent(

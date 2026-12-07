@@ -23,6 +23,7 @@ import com.example.tunevie.ui.components.SongAction
 @Composable
 fun SongActionsDialog(
     song: LocalSong,
+    title: String = song.title,
     actions: List<SongAction>,
     onActionSelected: (SongAction) -> Unit,
     onDismiss: () -> Unit
@@ -32,7 +33,7 @@ fun SongActionsDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = song.title,
+                text = title,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )

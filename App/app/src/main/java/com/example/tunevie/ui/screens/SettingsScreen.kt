@@ -23,10 +23,13 @@ fun SettingsScreen(
     syncState: SyncState,
     onApiBaseUrlChanged: (String) -> Unit,
     onPlayCountThresholdChanged : (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showSyncProgress: Boolean = true
 )
 {
-    SyncProgressDialog(syncState)
+    if (showSyncProgress) {
+        SyncProgressDialog(syncState)
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),

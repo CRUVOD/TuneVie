@@ -62,6 +62,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.8.0")
     implementation("androidx.media3:media3-session:1.8.0")
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.palette.ktx)
     implementation(libs.compose.material3)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.10.2")
     implementation("androidx.compose.material:material-icons-extended")

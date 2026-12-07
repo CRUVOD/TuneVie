@@ -1,8 +1,10 @@
 package com.example.tunevie.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.dp
 
 import com.example.tunevie.data.playlists.CollectionWithPlaylists
 import com.example.tunevie.player.QueueItem
+import com.example.tunevie.ui.components.SongActionTarget
 import com.example.tunevie.ui.components.states.rememberSongActionState
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -34,7 +37,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 @Composable
 fun QueueSongListContent(
     listState: LazyListState,
-    queue: List<QueueItem>,
+    queueItems: List<QueueItem>,
     currentSongId: Long,
     collections: List<CollectionWithPlaylists>,
     actions: List<SongAction>,
@@ -46,17 +49,22 @@ fun QueueSongListContent(
 {
     val songActionState = rememberSongActionState()
 
-    val queue = remember(queue) {
-        mutableStateListOf<QueueItem>().apply { addAll(queue) }
+    val queue = remember(queueItems) {
+        mutableStateListOf<QueueItem>().apply { addAll(queueItems) }
     }
     var draggedItemId by remember { mutableStateOf<Long?>(null) }
 
     val haptics = LocalHapticFeedback.current
 
+    LaunchedEffect(queueItems) {
+        songActionState.retainSelection(
+            queueItems.map { SongActionTarget(song = it.song, queueItem = it) }
+        )
+    }
+
     val reorderableLazyListState = rememberReorderableLazyListState(
         lazyListState = listState,
         onMove = { from, to ->
-            // Adjust indices if you ever add a header item before the queue
             val fromIndex = from.index
             val toIndex = to.index
 
@@ -69,61 +77,72 @@ fun QueueSongListContent(
         }
     )
 
-    SongActionHost(
-        state = songActionState,
-        collections = collections,
-        actions = actions,
-        onAddSongToPlaylist = onAddSongToPlaylist,
-    )
+    Column(modifier = modifier.fillMaxSize()) {
+        SongActionHost(
+            state = songActionState,
+            orderedTargets = queue.map { SongActionTarget(song = it.song, queueItem = it) },
+            collections = collections,
+            actions = actions,
+            onAddSongToPlaylist = onAddSongToPlaylist,
+        )
 
-    LazyColumn(
-        state = listState,
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        items(
-            items = queue,
-            key = { queueItem -> queueItem.id }
-        ) { queueItem ->
-            ReorderableItem(
-                state = reorderableLazyListState,
-                key = queueItem.id
-            ) { isDragging ->
-                val activeDrag = isDragging || draggedItemId == queueItem.id
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth().simpleVerticalScrollbar(state = listState),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            items(
+                items = queue,
+                key = { queueItem -> queueItem.id }
+            ) { queueItem ->
+                ReorderableItem(
+                    state = reorderableLazyListState,
+                    key = queueItem.id
+                ) { isDragging ->
+                    val activeDrag = isDragging || draggedItemId == queueItem.id
+                    val target = SongActionTarget(song = queueItem.song, queueItem = queueItem)
 
-                SongRow(
-                    song = queueItem.song,
-                    isHighlighted = queueItem.id == currentSongId,
-                    isDragging = activeDrag,
-                    onPlay = { onPlay(queue, queueItem) },
-                    onActions = { songActionState.openQueueActions(queueItem) },
-                    onArtworkSwipeDismiss = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        queue.remove(queueItem)
-                        onRemoveQueueItem(queueItem.id)
-                    },
-                    dragHandle = {
-                        IconButton(
-                            onClick = {},
-                            modifier = Modifier.draggableHandle(
-                                onDragStarted = {
-                                    draggedItemId = queueItem.id
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                },
-                                onDragStopped = {
-                                    draggedItemId = null
-                                }
+                    SongRow(
+                        song = queueItem.song,
+                        isHighlighted = queueItem.id == currentSongId,
+                        isDragging = activeDrag,
+                        onPlay = { onPlay(queue, queueItem) },
+                        onActions = { songActionState.openQueueActions(queueItem) },
+                        onArtworkSwipeDismiss = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            queue.remove(queueItem)
+                            songActionState.retainSelection(
+                                queue.map { SongActionTarget(song = it.song, queueItem = it) }
                             )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DragHandle,
-                                contentDescription = "Reorder ${queueItem.song.title}"
-                            )
-                        }
-                    },
-                    compact = true
-                )
+                            onRemoveQueueItem(queueItem.id)
+                        },
+                        isSelectionMode = songActionState.selectedTargets.isNotEmpty(),
+                        isSelected = songActionState.isSelected(target),
+                        onLongPressText = { songActionState.toggleSelection(target) },
+                        onToggleSelection = { songActionState.toggleSelection(target) },
+                        dragHandle = {
+                            IconButton(
+                                onClick = {},
+                                modifier = Modifier.draggableHandle(
+                                    onDragStarted = {
+                                        draggedItemId = queueItem.id
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDragStopped = {
+                                        draggedItemId = null
+                                    }
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DragHandle,
+                                    contentDescription = "Reorder ${queueItem.song.title}"
+                                )
+                            }
+                        },
+                        compact = true
+                    )
+                }
             }
         }
     }

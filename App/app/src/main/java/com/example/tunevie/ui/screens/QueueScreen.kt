@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.NotInterested
 import androidx.compose.material.icons.filled.Shuffle
@@ -23,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +37,7 @@ import com.example.tunevie.ui.components.QueueSongListContent
 import com.example.tunevie.ui.components.SongAction
 import com.example.tunevie.ui.components.formatDuration
 import com.example.tunevie.ui.components.states.QueueUiState
+import kotlinx.coroutines.launch
 
 @Composable
 fun QueueScreen(
@@ -58,6 +61,8 @@ fun QueueScreen(
     val activeSession = sessions.firstOrNull { it.id == activeSessionId }
 
     val totalDurationMs = activeSession?.queue?.sumOf { it.song.durationMs } ?: 0L
+    val coroutineScope = rememberCoroutineScope()
+    val currentSongIndex = uiState.queue.indexOfFirst { it.id == uiState.currentSongId }
 
     var showQueuePicker by remember {
         mutableStateOf(false)
@@ -107,6 +112,21 @@ fun QueueScreen(
                     Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queues")
                 }
 
+                FilledTonalIconButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            listState.animateScrollToItem(currentSongIndex)
+                        }
+                    },
+                    enabled = currentSongIndex >= 0
+                )
+                {
+                    Icon(
+                        Icons.Default.MyLocation,
+                        contentDescription = "Scroll to currently playing song"
+                    )
+                }
+
                 FilledTonalIconButton(onClick = onShuffleUpcoming)
                 {
                     Icon(Icons.Default.Shuffle, contentDescription = "Shuffle Upcoming")
@@ -127,7 +147,7 @@ fun QueueScreen(
         } else {
             QueueSongListContent(
                 listState = listState,
-                queue = uiState.queue,
+                queueItems = uiState.queue,
                 collections = collections,
                 actions = actions,
                 currentSongId = uiState.currentSongId,

@@ -1,4 +1,5 @@
 package com.example.tunevie.viewmodel
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,11 +16,55 @@ import com.example.tunevie.data.repository.PlaylistRepository
 import com.example.tunevie.ui.components.SongActionMode
 import com.example.tunevie.ui.components.SongCollectionType
 import com.example.tunevie.ui.components.sort.SongSortOption
+import com.example.tunevie.ui.components.sort.SongSortState
 import com.example.tunevie.ui.components.sort.SortDirection
 import com.example.tunevie.ui.components.states.SongCollectionUiState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.example.tunevie.ui.components.sort.sorted
+
+private const val SEARCH_DEBOUNCE_MS = 300L
+
+internal class SongCollectionSongs
+{
+    var sourceSongs by mutableStateOf<List<LocalSong>>(emptyList())
+    var canSort by mutableStateOf(true)
+    var sortState by mutableStateOf(SongSortState())
+    private var searchQuery by mutableStateOf("")
+    private var searchJob: Job? = null
+
+    val orderedSongs: List<LocalSong> by derivedStateOf {
+        if (canSort) sourceSongs.sorted(sortState) else sourceSongs
+    }
+
+    val visibleSongs: List<LocalSong> by derivedStateOf {
+        val query = searchQuery.trim()
+        if (query.isEmpty())
+        {
+            orderedSongs
+        }
+        else
+        {
+            orderedSongs.filter {
+                it.title.contains(query, ignoreCase = true) ||
+                    it.artist.contains(query, ignoreCase = true) ||
+                    it.album.contains(query, ignoreCase = true)
+            }
+        }
+    }
+
+    fun applySearch(query: String, scope: CoroutineScope, onApplied: () -> Unit)
+    {
+        searchJob?.cancel()
+        searchJob = scope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            searchQuery = query
+            onApplied()
+        }
+    }
+}
 
 class SongCollectionViewModel(
     private val musicRepository: MusicRepository,
@@ -30,7 +75,7 @@ class SongCollectionViewModel(
     )
         private set
 
-    private var sourceSongs = emptyList<LocalSong>()
+    private val collectionSongs = SongCollectionSongs()
 
     private var currentJob: Job? = null
 
@@ -48,30 +93,7 @@ class SongCollectionViewModel(
 
     private fun refreshVisibleSongs()
     {
-        val filtered =
-            if (uiState.searchQuery.isBlank()) { sourceSongs }
-            else {
-                val query = uiState.searchQuery.trim().lowercase()
-                sourceSongs.filter {
-                    it.title.contains(query, ignoreCase = true)
-                        ||
-                    it.artist.contains(query, ignoreCase = true)
-                        ||
-                    it.album.contains(query, ignoreCase = true)
-                }
-            }
-
-        val visibleSongs =
-            if (uiState.canSort)
-            {
-                filtered.sorted(uiState.sortState)
-            }
-            else
-            {
-                filtered
-            }
-
-        uiState = uiState.copy(songs = visibleSongs)
+        uiState = uiState.copy(songs = collectionSongs.visibleSongs)
     }
 
     private fun updateCollection(
@@ -83,7 +105,8 @@ class SongCollectionViewModel(
         canSort: Boolean = true,
     )
     {
-        sourceSongs = songs
+        collectionSongs.sourceSongs = songs
+        collectionSongs.canSort = canSort
 
         uiState =
             uiState.copy(
@@ -235,36 +258,40 @@ class SongCollectionViewModel(
 
     fun setSortOption(option: SongSortOption)
     {
-        uiState = uiState.copy(sortState = uiState.sortState.copy(option = option))
+        val sortState = uiState.sortState.copy(option = option)
+        collectionSongs.sortState = sortState
+        uiState = uiState.copy(sortState = sortState)
 
         refreshVisibleSongs()
     }
 
     fun toggleSortDirection()
     {
-        uiState =
-            uiState.copy(
-                sortState =
-                    uiState.sortState.copy(
-                        direction =
-                            if (uiState.sortState.direction == SortDirection.Ascending)
-                            {
-                                SortDirection.Descending
-                            }
-                            else
-                            {
-                                SortDirection.Ascending
-                            }
-                    )
-            )
+        val sortState = uiState.sortState.copy(
+            direction =
+                if (uiState.sortState.direction == SortDirection.Ascending)
+                {
+                    SortDirection.Descending
+                }
+                else
+                {
+                    SortDirection.Ascending
+                }
+        )
+        collectionSongs.sortState = sortState
+        uiState = uiState.copy(sortState = sortState)
 
         refreshVisibleSongs()
     }
 
     fun setSearchQuery(query: String)
     {
-        uiState = uiState.copy(searchQuery = query)
+        if (query == uiState.searchQuery)
+        {
+            return
+        }
 
-        refreshVisibleSongs()
+        uiState = uiState.copy(searchQuery = query)
+        collectionSongs.applySearch(query, viewModelScope, ::refreshVisibleSongs)
     }
 }

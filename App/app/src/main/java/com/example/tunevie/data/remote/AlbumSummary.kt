@@ -1,17 +1,14 @@
 package com.example.tunevie.data.remote
 
+import androidx.compose.runtime.Immutable
+
+@Immutable
 data class AlbumSummary(
-
     val album: String,
-
     val primaryArtist: String,
-
     val songCount: Int,
-
     val artistCount: Int,
-
     val totalDuration: Long,
-
     val artworkPath: String?,
 ) {
     val displayArtist: String

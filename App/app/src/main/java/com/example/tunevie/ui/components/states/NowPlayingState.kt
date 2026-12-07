@@ -12,10 +12,12 @@ data class NowPlayingState(
     val isPlaying: Boolean = false,
     val queueSize: Int = 0,
     val queue: List<QueueItem> = emptyList(),
+    val queueName: String = "",
     val currentIndex: Int = -1,
-    val currentPositionMs: Long = 0,
     val durationMs: Long = 0,
-    val artwork: ByteArray? = null,
+    val artworkPath: String? = null,
+    val artworkColors: NowPlayingColors? = null,
+    val playCount: Int = 0,
     val repeatMode: Int = Player.REPEAT_MODE_OFF
 )
 {

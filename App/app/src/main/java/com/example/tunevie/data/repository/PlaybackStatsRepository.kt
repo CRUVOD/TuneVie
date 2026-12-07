@@ -43,9 +43,9 @@ class PlaybackStatsRepository(
         }
     }
 
-    suspend fun stats(songId: String) : String
+    suspend fun playCount(songId: String): Int
     {
-        return dao.stats(songId).toString()
+        return dao.stats(songId)?.playCount ?: 0
     }
 
     private suspend fun getOrCreate(songId: String): PlaybackStats

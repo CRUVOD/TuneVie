@@ -11,33 +11,101 @@ import com.example.tunevie.ui.components.SongActionTarget
 
 class SongActionState {
 
-    var selectedTarget by mutableStateOf<SongActionTarget?>(null)
+    var actionTargets by mutableStateOf<List<SongActionTarget>?>(null)
         private set
-    var playlistSelectionSong by mutableStateOf<LocalSong?>(null)
+    var selectedTargets by mutableStateOf<List<SongActionTarget>>(emptyList())
+        private set
+    var playlistSelectionSongs by mutableStateOf<List<LocalSong>?>(null)
         private set
 
     fun openSongActions(song: LocalSong)
     {
-        selectedTarget = SongActionTarget(song = song)
-    }
-    fun closeSongActions()
-    {
-        selectedTarget = null
-    }
-
-    fun openPlaylistSelection(song: LocalSong)
-    {
-        playlistSelectionSong = song
-    }
-
-    fun closePlaylistSelection()
-    {
-        playlistSelectionSong = null
+        openActions(listOf(SongActionTarget(song = song)))
     }
 
     fun openQueueActions(queueItem: QueueItem)
     {
-        selectedTarget = SongActionTarget(song = queueItem.song, queueItem = queueItem)
+        openActions(listOf(SongActionTarget(song = queueItem.song, queueItem = queueItem)))
+    }
+
+    fun openSelectionActions()
+    {
+        if (selectedTargets.isNotEmpty())
+        {
+            openActions(selectedTargets)
+        }
+    }
+
+    private fun openActions(targets: List<SongActionTarget>)
+    {
+        actionTargets = targets
+    }
+
+    fun closeSongActions()
+    {
+        actionTargets = null
+    }
+
+    fun openPlaylistSelection(songs: List<LocalSong>)
+    {
+        playlistSelectionSongs = songs
+    }
+
+    fun closePlaylistSelection()
+    {
+        playlistSelectionSongs = null
+    }
+
+    fun toggleSelection(target: SongActionTarget)
+    {
+        val isSelected = selectedTargets.any { it.selectionKey() == target.selectionKey() }
+        selectedTargets =
+            if (isSelected)
+            {
+                selectedTargets.filterNot { it.selectionKey() == target.selectionKey() }
+            }
+            else
+            {
+                selectedTargets + target
+            }
+    }
+
+    fun isSelected(target: SongActionTarget): Boolean
+    {
+        return selectedTargets.any { it.selectionKey() == target.selectionKey() }
+    }
+
+    fun retainSelection(targets: List<SongActionTarget>)
+    {
+        val availableKeys = targets.mapTo(mutableSetOf()) { it.selectionKey() }
+        selectedTargets = selectedTargets.filter { it.selectionKey() in availableKeys }
+    }
+
+    fun selectRange(orderedTargets: List<SongActionTarget>)
+    {
+        val selectedKeys = selectedTargets.mapTo(mutableSetOf()) { it.selectionKey() }
+        val selectedIndices = orderedTargets.indices.filter { index ->
+            orderedTargets[index].selectionKey() in selectedKeys
+        }
+
+        if (selectedIndices.size < 2)
+        {
+            return
+        }
+
+        val firstIndex = selectedIndices.first()
+        val lastIndex = selectedIndices.last()
+        selectedTargets = orderedTargets.subList(firstIndex, lastIndex + 1)
+    }
+
+    fun clearSelection()
+    {
+        selectedTargets = emptyList()
+    }
+
+    private fun SongActionTarget.selectionKey(): String
+    {
+        return queueItem?.let { "queue:${it.id}" } ?: "song:${song.id}"
     }
 }
 

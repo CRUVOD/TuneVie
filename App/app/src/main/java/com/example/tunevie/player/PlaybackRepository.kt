@@ -716,6 +716,13 @@ class PlaybackRepository(
         return session.queue
     }
 
+    fun currentQueueName(): String
+    {
+        val session = activeSession() ?: return ""
+
+        return session.metadata.name
+    }
+
     fun currentMediaItemIndex(): Int
     {
         return controller?.currentMediaItemIndex ?: -1

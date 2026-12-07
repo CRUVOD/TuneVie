@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,15 +51,20 @@ fun SongRow(
     dragHandle: (@Composable () -> Unit)? = null,
     isDragging: Boolean = false,
     compact: Boolean = false,
-    onArtworkSwipeDismiss: (() -> Unit)? = null
+    onArtworkSwipeDismiss: (() -> Unit)? = null,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onLongPressText: () -> Unit = {},
+    onToggleSelection: () -> Unit = {}
 ) {
     val artworkSize = if (compact) 42.dp else 48.dp
     val artworkSpacing = if (compact) 8.dp else 12.dp
     val shape = RoundedCornerShape(8.dp)
-    val borderModifier = if (isHighlighted) {
+    val borderModifier = if (isHighlighted || isSelected) {
         Modifier.border(
             width = 2.dp,
-            color = MaterialTheme.colorScheme.primary,
+            color = if (isHighlighted) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.secondary,
             shape = shape
         )
     } else {
@@ -82,6 +88,8 @@ fun SongRow(
             .background(
                 if (isDragging) {
                     MaterialTheme.colorScheme.surfaceContainerHigh
+                } else if (isSelected) {
+                    MaterialTheme.colorScheme.secondaryContainer
                 } else {
                     MaterialTheme.colorScheme.surface
                 }
@@ -148,7 +156,17 @@ fun SongRow(
             verticalAlignment = Alignment.CenterVertically
         )
         {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .combinedClickable(
+                        onClick = {
+                            if (isSelectionMode) onToggleSelection() else onPlay()
+                        },
+                        onLongClick = onLongPressText
+                    ),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            )
             {
                 Text(text = song.title,
                     style =
@@ -157,7 +175,7 @@ fun SongRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color =
-                        if (isHighlighted) { MaterialTheme.colorScheme.primary }
+                        if (isHighlighted || isSelected) { MaterialTheme.colorScheme.primary }
                         else { MaterialTheme.colorScheme.onSurface }
                 )
 

@@ -25,6 +25,7 @@ import com.example.tunevie.ui.components.states.NowPlayingState
 @Composable
 fun MiniPlayer(
     state: NowPlayingState,
+    currentPositionMs: Long,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onPrevious: () -> Unit,
@@ -61,7 +62,7 @@ fun MiniPlayer(
 
             Slider(
                 value =
-                    state.currentPositionMs
+                    currentPositionMs
                         .coerceIn(
                             0L,
                             safeDuration
@@ -72,7 +73,7 @@ fun MiniPlayer(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween)
             {
-                Text(formatDuration(state.currentPositionMs))
+                Text(formatDuration(currentPositionMs))
 
                 Text(formatDuration(state.durationMs))
             }

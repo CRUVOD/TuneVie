@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
@@ -22,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.example.tunevie.data.remote.AlbumSummary
 import com.example.tunevie.ui.components.ArtworkImage
+import com.example.tunevie.ui.components.simpleVerticalScrollbar
 
 @Composable
 fun AlbumsScreen(
@@ -29,10 +31,10 @@ fun AlbumsScreen(
     onAlbumSelected: (AlbumSummary) -> Unit,
     modifier: Modifier = Modifier)
 {
-    LazyColumn(
-        modifier = modifier
-    ) {
+    val listState = rememberLazyListState()
 
+    LazyColumn(modifier = modifier.simpleVerticalScrollbar(state = listState), state = listState)
+    {
         items(items = albums, key = { it.album })
         { album ->
             AlbumRow(

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.tunevie.data.playlists.CollectionWithPlaylists
 import com.example.tunevie.data.remote.LocalSong
+import com.example.tunevie.ui.components.CompactSearchBar
 import com.example.tunevie.ui.components.SongAction
 import com.example.tunevie.ui.components.SongListContent
 import com.example.tunevie.ui.components.sort.SongSortOption
@@ -181,21 +183,10 @@ fun SongCollectionScreen(
             }
         }
 
-        Surface(tonalElevation = 3.dp)
-        {
-            OutlinedTextField(
-                value =  uiState.searchQuery,
-                onValueChange = onSearchQueryChanged,
-                leadingIcon = {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = null
-                    )
-                },
-                placeholder = { Text("Search this collection...") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(4.dp)
-            )
-        }
+        CompactSearchBar(
+            searchQuery = uiState.searchQuery,
+            onSearchQueryChanged = onSearchQueryChanged,
+            modifier = Modifier.fillMaxWidth().padding(4.dp)
+        )
     }
 }

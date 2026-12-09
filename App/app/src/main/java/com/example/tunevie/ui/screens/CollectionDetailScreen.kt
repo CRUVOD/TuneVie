@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.example.tunevie.data.playlists.Playlist
 import com.example.tunevie.data.playlists.PlaylistCollection
 import com.example.tunevie.ui.components.dialogs.DeleteDialog
+import com.example.tunevie.ui.components.ArtworkImage
 import com.example.tunevie.ui.components.dialogs.MovePlaylistDialog
 import com.example.tunevie.ui.components.dialogs.RenameDialog
 import com.example.tunevie.ui.components.states.CollectionDetailUiState
@@ -168,6 +170,10 @@ fun CollectionDetailScreen(
                 .padding(padding)
                 .fillMaxSize()
         ) {
+            ArtworkImage(
+                artworkPath = uiState.artworkPath,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp).size(120.dp)
+            )
             Text(
                 text = uiState.collectionName,
                 style = MaterialTheme.typography.headlineMedium,

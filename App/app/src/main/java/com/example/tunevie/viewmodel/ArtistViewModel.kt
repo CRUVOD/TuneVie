@@ -16,8 +16,18 @@ class ArtistViewModel(private val repository: MusicRepository) : ViewModel()
     )
     private set
 
+    var albumArtists by mutableStateOf(
+        emptyList<ArtistSummary>()
+    )
+    private set
+
     init
     {
-        viewModelScope.launch { repository.observeArtists().collect { artists = it } }
+        viewModelScope.launch {
+            repository.observeArtists().collect { artists = it }
+        }
+        viewModelScope.launch {
+            repository.observeAlbumArtists().collect { albumArtists = it }
+        }
     }
 }

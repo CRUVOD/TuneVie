@@ -1,5 +1,6 @@
 package com.example.tunevie.viewmodel
 
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -66,6 +67,7 @@ class SettingsViewModel(
             }
             catch (e: Exception)
             {
+                Log.e("SettingsViewModel", "Library sync failed", e)
                 syncState = SyncState.Failed(e.message ?: "Sync failed")
             }
             finally

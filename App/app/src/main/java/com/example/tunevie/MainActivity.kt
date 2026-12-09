@@ -81,6 +81,8 @@ import kotlinx.coroutines.SupervisorJob
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MusicVideo
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Job
@@ -157,7 +159,7 @@ val tabs = listOf(
     ),
     TabItem(
         MainTab.COLLECTIONS,
-        Icons.Default.Folder,
+        Icons.Default.LibraryMusic,
         "Collections"
     ),
     TabItem(
@@ -167,8 +169,8 @@ val tabs = listOf(
     ),
     TabItem(
         MainTab.GENRES,
-        Icons.Default.MusicNote,
-        "Artists"
+        Icons.Default.MusicVideo,
+        "Genres"
     ),
     TabItem(
         MainTab.ALBUMS,
@@ -498,17 +500,23 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onCreateCollection = { collectionsViewModel.createCollection(it) },
                                 onRenameCollection = { id, name -> collectionsViewModel.renameCollection(id, name) },
-                                onDeleteCollection = { collection ->
-                                    collectionsViewModel.deleteCollection(collection)
-                                }
+                                onDeleteCollection = { collection -> collectionsViewModel.deleteCollection(collection) },
+                                onChangeArtwork = { id, uri -> collectionsViewModel.updateCollectionArtwork(id, uri) },
+                                artworkError = collectionsViewModel.artworkError,
+                                onArtworkErrorShown = { collectionsViewModel.clearArtworkError() }
                             )
                         }
 
                         MainTab.ARTISTS -> {
                             ArtistsScreen(
                                 artists = artistViewModel.artists,
+                                albumArtists = artistViewModel.albumArtists,
                                 onArtistSelected = { artist ->
                                     songCollectionViewModel.loadArtist(artist)
+                                    openOverlay(OverlayScreen.SONG_COLLECTION)
+                                },
+                                onAlbumArtistSelected = { artist ->
+                                    songCollectionViewModel.loadAlbumArtist(artist)
                                     openOverlay(OverlayScreen.SONG_COLLECTION)
                                 }
                             )
@@ -577,8 +585,7 @@ class MainActivity : ComponentActivity() {
                             SettingsScreen(
                                 uiState = settingsViewModel.uiState,
                                 syncState = settingsViewModel.syncState,
-                                showSyncProgress = selectedTab == MainTab.SETTINGS &&
-                                    overlayScreen == OverlayScreen.NONE,
+                                showSyncProgress = selectedTab == MainTab.SETTINGS && overlayScreen == OverlayScreen.NONE,
                                 onSyncLibrary = { settingsViewModel.syncLibrary() },
                                 onApiBaseUrlChanged = { settingsViewModel.updateApiBaseUrl(it) },
                                 onPlayCountThresholdChanged = { settingsViewModel.setPlayCountThreshold(it) }
@@ -630,7 +637,8 @@ class MainActivity : ComponentActivity() {
                                 onShuffleAll = { songs -> playbackViewModel.playShuffled(songs, collectionMetadata) },
                                 headerContent = {
                                     when (songCollectionViewModel.uiState.type) {
-                                        is SongCollectionType.Album -> {
+                                        is SongCollectionType.Album ->
+                                        {
                                             AlbumHeader(artworkPath = songCollectionViewModel.uiState.headerArtworkPath)
                                         }
                                         else -> Unit

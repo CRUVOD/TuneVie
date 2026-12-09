@@ -64,6 +64,15 @@ class MusicRepository(
 
     fun artistSummary(artist: String) = dao.artistSummary(artist)
 
+    fun observeAlbumArtists(): Flow<List<ArtistSummary>>
+    {
+        return dao.getAlbumArtists()
+    }
+
+    fun songsForAlbumArtist(artist: String) = dao.songsForAlbumArtist(artist)
+
+    fun albumArtistSummary(artist: String) = dao.albumArtistSummary(artist)
+
     fun observeGenres(): Flow<List<GenreSummary>>
     {
         return dao.getGenres()
@@ -273,16 +282,19 @@ class MusicRepository(
 
         val entities =
             library.songs.map { remote ->
-
                 val existing = existingSongs[remote.id]
 
                 LocalSong(
                     id = remote.id,
                     title = remote.title,
                     artist = remote.artist,
+                    albumArtist = remote.albumArtist,
                     album = remote.album,
                     genre = remote.genre,
                     durationMs = remote.durationMs,
+                    year = remote.year,
+                    bpm = remote.BPM,
+                    dateAdded = remote.dateAdded,
                     checksum = remote.checksum,
                     localPath = existing?.localPath,
                     artworkPath = existing?.artworkPath,

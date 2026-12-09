@@ -4,12 +4,16 @@ import java.nio.file.Path;
 import org.jaudiotagger.audio.AudioFile;
 import org.jaudiotagger.audio.AudioFileIO;
 import org.jaudiotagger.tag.FieldKey;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import cruvie.tunevie.record.SongMetadata;
 
 @Service
 public class MetadataExtractorService {
+
+    private static final Logger logger = LoggerFactory.getLogger(MetadataExtractorService.class);
 
     public SongMetadata extract(Path mp3File) {
 
@@ -27,9 +31,19 @@ public class MetadataExtractorService {
                     tag.getFirst(FieldKey.ARTIST),
                     "Unknown Artist");
 
+            String albumArtist = getOrDefault(
+                    tag.getFirst(FieldKey.ALBUM_ARTIST),
+                    artist);
+
             String album = getOrDefault(
                     tag.getFirst(FieldKey.ALBUM),
                     "Unknown Album");
+
+            long BPM = 0L;
+            try {
+                BPM = Long.parseLong(tag.getFirst(FieldKey.BPM));
+            } catch (NumberFormatException ignored) {
+            }
 
             long durationMs = audioFile.getAudioHeader()
                     .getTrackLength() * 1000L;
@@ -44,12 +58,17 @@ public class MetadataExtractorService {
             } catch (NumberFormatException ignored) {
             }
 
+            Integer year = parseYear(tag.getFirst(FieldKey.YEAR), mp3File);
+
             return new SongMetadata(
                     title,
                     artist,
+                    albumArtist,
                     album,
                     genre,
                     trackNumber,
+                    year,
+                    BPM,
                     durationMs);
 
         } catch (Exception e) {
@@ -57,11 +76,26 @@ public class MetadataExtractorService {
             return new SongMetadata(
                     removeExtension(mp3File),
                     "Unknown Artist",
+                    "Unknown Album Artist",
                     "Unknown Album",
                     "Unknown Genre",
                     null,
+                    null,
+                    0L,
                     0L);
         }
+    }
+
+    private Integer parseYear(String value, Path mp3File) {
+        if (value == null || value.isBlank()) {
+            return 0;
+        }
+        String year = value.trim();
+        if (!year.matches("\\d{4}(?:-\\d{2}(?:-\\d{2}(?:T\\d{2}:\\d{2}.*)?)?)?")) {
+            logger.warn("Invalid year metadata '{}' in {}", value, mp3File);
+            return 0;
+        }
+        return Integer.parseInt(year.substring(0, 4));
     }
 
     private String getOrDefault(

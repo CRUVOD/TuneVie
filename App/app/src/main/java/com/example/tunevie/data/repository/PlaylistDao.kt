@@ -60,6 +60,13 @@ interface PlaylistDao {
     """)
     suspend fun renameCollection(collectionId: Long, newName: String)
 
+    @Query("""
+    UPDATE PlaylistCollection
+    SET artworkPath = :artworkPath
+    WHERE id = :collectionId
+    """)
+    suspend fun updateCollectionArtwork(collectionId: Long, artworkPath: String): Int
+
     @Delete
     suspend fun deleteCollection(collection: PlaylistCollection)
 

@@ -1,6 +1,7 @@
 package cruvie.tunevie.service;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.HashSet;
 import java.util.List;
@@ -17,12 +18,12 @@ import cruvie.tunevie.repository.SongRepository;
 import jakarta.transaction.Transactional;
 
 @Service
-public class LibrarySyncService {
+public class SyncService {
 
     private final LibraryScanService scanner;
     private final SongRepository repository;
 
-    public LibrarySyncService(LibraryScanService scanner, SongRepository repository) {
+    public SyncService(LibraryScanService scanner, SongRepository repository) {
         this.scanner = scanner;
         this.repository = repository;
     }
@@ -58,7 +59,13 @@ public class LibrarySyncService {
             }
 
             if (existing.getChecksum().equals(scanned.checksum())) {
-                unchanged++;
+                if (!Objects.equals(existing.getYear(), scanned.year())) {
+                    existing.setYear(scanned.year());
+                    repository.save(existing);
+                    updated++;
+                } else {
+                    unchanged++;
+                }
                 continue;
             }
 
@@ -66,6 +73,7 @@ public class LibrarySyncService {
                 existing.setTitle(scanned.title());
                 existing.setArtist(scanned.artist());
                 existing.setAlbum(scanned.album());
+                existing.setYear(scanned.year());
                 existing.setDurationMs(scanned.durationMs());
                 existing.setFileSize(scanned.fileSize());
                 existing.setRelativePath(scanned.relativePath());

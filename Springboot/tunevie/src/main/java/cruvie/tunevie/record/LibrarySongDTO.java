@@ -1,5 +1,7 @@
 package cruvie.tunevie.record;
 
+import java.time.LocalDate;
+
 public record LibrarySongDTO(
 
         String id,
@@ -8,13 +10,21 @@ public record LibrarySongDTO(
 
         String artist,
 
+        String albumArtist,
+
         String album,
 
         String genre,
-
+        
         Long durationMs,
+
+        Integer year,
+
+        Long BPM,
 
         String checksum,
 
-        Long fileSize
+        Long fileSize,
+
+        LocalDate dateAdded
 ) {}

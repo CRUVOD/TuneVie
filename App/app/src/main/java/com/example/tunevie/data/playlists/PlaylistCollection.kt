@@ -9,7 +9,8 @@ data class PlaylistCollection(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val name: String,
-    val type: CollectionType = CollectionType.User
+    val type: CollectionType = CollectionType.User,
+    val artworkPath: String? = null
 )
 {
     val isEditable: Boolean get() = type == CollectionType.User

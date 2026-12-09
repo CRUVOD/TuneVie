@@ -1,8 +1,11 @@
 package cruvie.tunevie.entity;
 
 import cruvie.tunevie.record.ScannedSong;
+import java.time.Instant;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -26,9 +29,18 @@ public class Song {
 
     private String album;
 
+    private String albumArtist;
+
     private String genre;
 
     private Integer trackNumber;
+
+    private Integer year;
+
+    private Long BPM;
+
+    @Column(updatable = false)
+    private Instant dateAdded;
 
     private Long durationMs;
 
@@ -40,14 +52,24 @@ public class Song {
 
     private String checksum;
 
+    @PrePersist
+    void setDateAddedOnInsert() {
+        if (dateAdded == null) {
+            dateAdded = Instant.now();
+        }
+    }
+
     public static Song toEntity(ScannedSong scannedSong) {
         Song song = new Song();
         song.setId(scannedSong.id());
         song.setTitle(scannedSong.title());
         song.setArtist(scannedSong.artist());
         song.setAlbum(scannedSong.album());
+        song.setAlbumArtist(scannedSong.albumArtist());
         song.setGenre(scannedSong.genre());
         song.setTrackNumber(scannedSong.trackNumber());
+        song.setYear(scannedSong.year());
+        song.setBPM(scannedSong.BPM());
         song.setDurationMs(scannedSong.durationMs());
         song.setFileSize(scannedSong.fileSize());
         song.setRelativePath(scannedSong.relativePath());

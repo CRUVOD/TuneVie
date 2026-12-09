@@ -119,6 +119,39 @@ interface SongDao {
 
     @Query("""
     SELECT
+        albumArtist AS artist,
+        COUNT(*) AS songCount,
+        COUNT(DISTINCT album) AS albumCount,
+        SUM(durationMs) AS totalDuration
+    FROM songs
+    GROUP BY albumArtist
+    ORDER BY artist
+    """)
+    fun getAlbumArtists(): Flow<List<ArtistSummary>>
+
+    @Query("""
+    SELECT *
+    FROM songs
+    WHERE albumArtist = :artist
+    ORDER BY album, title
+    """)
+    fun songsForAlbumArtist(artist: String): Flow<List<LocalSong>>
+
+    @Query("""
+    SELECT
+        albumArtist as artist,
+        COUNT(DISTINCT album) AS albumCount,
+        COUNT(*) AS songCount,
+        SUM(durationMs) AS totalDuration
+    FROM songs
+    WHERE albumArtist = :artist
+    GROUP BY albumArtist
+    LIMIT 1
+    """)
+    fun albumArtistSummary(artist: String): Flow<ArtistSummary?>
+
+    @Query("""
+    SELECT
         genre AS genre,
         COUNT(*) AS songCount,
         COUNT(DISTINCT artist) AS artistCount,

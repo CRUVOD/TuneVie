@@ -9,6 +9,7 @@ data class CollectionDetailUiState(
     val collectionId: Long,
     val playlists: List<Playlist>,
     val isEditable : Boolean,
+    val artworkPath: String? = null,
 )
 {
 }

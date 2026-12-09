@@ -4,6 +4,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import java.time.LocalDate
 
 @Entity(tableName = "songs")
 data class LocalSong(
@@ -15,19 +16,27 @@ data class LocalSong(
 
     val artist: String,
 
+    val albumArtist: String,
+
     val album: String,
 
     val genre: String,
 
     val durationMs: Long,
 
+    val year: Int,
+
+    val bpm: Long,
+
     val checksum: String?,
+
+    val dateAdded: LocalDate,
 
     val localPath: String?,
 
     val artworkPath: String?,
 
-    val downloaded: Boolean
+    val downloaded: Boolean,
 )
 {
     fun toMediaItem(): MediaItem {
@@ -39,6 +48,7 @@ data class LocalSong(
                     .setTitle(title)
                     .setArtist(artist)
                     .setAlbumTitle(album)
+                    .setAlbumArtist(albumArtist)
                     .setGenre(genre)
                     .setDurationMs(durationMs)
                     .build()

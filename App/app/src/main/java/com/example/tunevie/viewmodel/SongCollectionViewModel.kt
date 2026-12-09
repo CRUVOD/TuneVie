@@ -190,11 +190,15 @@ class SongCollectionViewModel(
         }
     }
 
-    private fun collectArtist(artist: ArtistSummary)
+    private fun collectArtist(artist: ArtistSummary, isAlbumArtist: Boolean = false)
     {
         launchCollectionLoad {
-            musicRepository
-                .songsForArtist(artist.artist)
+            val songsFlow = if (isAlbumArtist)
+                musicRepository.songsForAlbumArtist(artist.artist)
+            else
+                musicRepository.songsForArtist(artist.artist)
+
+            songsFlow
                 .collect { songs ->
                     updateCollection(
                         title = artist.artist,
@@ -232,6 +236,30 @@ class SongCollectionViewModel(
                 .artistSummary(artist)
                 .collect { summary ->
                     summary?.let { collectArtist(it) }
+                }
+        }
+    }
+
+    fun loadAlbumArtist(artist: ArtistSummary)
+    {
+        uiState =
+            uiState.copy(
+                title = artist.artist,
+                type = SongCollectionType.Artist(artist)
+            )
+
+        collectArtist(artist, isAlbumArtist = true)
+    }
+
+    fun loadAlbumArtist(artist: String)
+    {
+        uiState = uiState.copy(title = artist)
+
+        launchCollectionLoad {
+            musicRepository
+                .albumArtistSummary(artist)
+                .collect { summary ->
+                    summary?.let { collectArtist(it, isAlbumArtist = true) }
                 }
         }
     }

@@ -23,6 +23,7 @@ class AppContainer(context: Context)
             TunevieDatabase::class.java,
             "tunevie.db"
         )
+            .addMigrations(TunevieDatabase.MIGRATION_13_14)
             .fallbackToDestructiveMigration(true)
             .build()
 
@@ -42,6 +43,5 @@ class AppContainer(context: Context)
     val musicRepository = MusicRepository(context,apiProvider, songDao, downloadService)
     val playbackStatsRepository = PlaybackStatsRepository(playbackHistoryDao, musicRepository, settingsRepository)
     val playbackRepository = PlaybackRepository(context, songDao, queueSessionDao, queueItemDao, playbackStatsRepository)
-    val playlistRepository = PlaylistRepository(playlistDao, musicRepository, playbackStatsRepository)
+    val playlistRepository = PlaylistRepository(context, playlistDao, musicRepository, playbackStatsRepository)
 }
-

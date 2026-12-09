@@ -1,5 +1,9 @@
 package com.example.tunevie.data.repository
 
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Log
 import com.example.tunevie.data.playlists.BuiltInPlaylistType
 import com.example.tunevie.data.playlists.CollectionType
 import com.example.tunevie.data.playlists.Playlist
@@ -10,12 +14,25 @@ import com.example.tunevie.data.playlists.PlaylistType
 import com.example.tunevie.data.playlists.PlaylistWithSongs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.util.UUID
 
 class PlaylistRepository(
+    context: Context,
     private val playlistDao: PlaylistDao,
     private val musicRepository: MusicRepository,
     private val playbackStatsRepository: PlaybackStatsRepository)
 {
+    private val artworkDirectory = File(context.applicationContext.filesDir, "collection_artwork")
+    private val contentResolver = context.applicationContext.contentResolver
+    private val artworkMutex = Mutex()
+
     suspend fun initialize()
     {
         ensureDefaultCollection()
@@ -93,7 +110,58 @@ class PlaylistRepository(
 
     suspend fun deleteCollection(collection: PlaylistCollection)
     {
-        playlistDao.deleteCollection(collection)
+        withContext(Dispatchers.IO) {
+            artworkMutex.withLock {
+                val current = playlistDao.collectionById(collection.id) ?: return@withLock
+                withContext(NonCancellable) {
+                    playlistDao.deleteCollection(current)
+                    deleteArtwork(current.artworkPath)
+                }
+            }
+        }
+    }
+
+    suspend fun updateCollectionArtwork(collectionId: Long, uri: Uri)
+    {
+        withContext(Dispatchers.IO) {
+            artworkMutex.withLock {
+                val collection = playlistDao.collectionById(collectionId)
+                    ?: throw IOException("Collection no longer exists")
+                if (!artworkDirectory.exists() && !artworkDirectory.mkdirs()) {
+                    throw IOException("Could not create collection artwork directory")
+                }
+                val artworkFile = File(artworkDirectory, "${UUID.randomUUID()}.image")
+                var saved = false
+                try {
+                    val input = contentResolver.openInputStream(uri)
+                        ?: throw IOException("Could not open the selected image")
+                    input.use { source -> artworkFile.outputStream().use { source.copyTo(it) } }
+                    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(artworkFile.absolutePath, options)
+                    if (options.outWidth <= 0 || options.outHeight <= 0) {
+                        throw IOException("The selected file is not a supported image")
+                    }
+                    withContext(NonCancellable) {
+                        if (playlistDao.updateCollectionArtwork(collectionId, artworkFile.absolutePath) != 1) {
+                            throw IOException("Collection no longer exists")
+                        }
+                        saved = true
+                        deleteArtwork(collection.artworkPath)
+                    }
+                } finally {
+                    if (!saved) deleteArtwork(artworkFile.absolutePath)
+                }
+            }
+        }
+    }
+
+    private fun deleteArtwork(path: String?)
+    {
+        if (path == null) return
+        val file = File(path)
+        if (file.parentFile == artworkDirectory && file.exists() && !file.delete()) {
+            Log.w("PlaylistRepository", "Could not delete collection artwork: $path")
+        }
     }
 
     fun playlistsForCollection(collectionId: Long) = playlistDao.playlistsForCollection(collectionId)

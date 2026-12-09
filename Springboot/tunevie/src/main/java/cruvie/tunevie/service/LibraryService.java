@@ -4,6 +4,8 @@ import cruvie.tunevie.record.LibraryResponseDTO;
 import cruvie.tunevie.record.LibrarySongDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
 import java.util.List;
 import cruvie.tunevie.repository.SongRepository;
 
@@ -11,14 +13,10 @@ import cruvie.tunevie.repository.SongRepository;
 @RequiredArgsConstructor
 public class LibraryService {
 
-    private final LibrarySyncService librarySyncService;
-
     private final SongRepository repository;
 
     public LibraryResponseDTO getLibrary() 
     {
-        librarySyncService.SyncLibrary();
-
         List<LibrarySongDTO> songs =
                 repository.findAll()
                         .stream()
@@ -27,11 +25,15 @@ public class LibraryService {
                                         song.getId(),
                                         song.getTitle(),
                                         song.getArtist(),
+                                        song.getAlbumArtist(),
                                         song.getAlbum(),
                                         song.getGenre(),
                                         song.getDurationMs(),
+                                        song.getYear(),
+                                        song.getBPM(),
                                         song.getChecksum(),
-                                        song.getFileSize()
+                                        song.getFileSize(),
+                                        LocalDate.ofInstant(song.getDateAdded(), java.time.ZoneId.systemDefault())
                                 )
                         )
                         .toList();

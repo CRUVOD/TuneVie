@@ -34,7 +34,8 @@ class CollectionDetailViewModel(private val repository: PlaylistRepository) : Vi
         uiState = uiState.copy(
             collectionName = collection.name,
             collectionId =  collection.id,
-            isEditable = collection.isEditable
+            isEditable = collection.isEditable,
+            artworkPath = collection.artworkPath
         )
 
         currentJob?.cancel()

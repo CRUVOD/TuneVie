@@ -18,6 +18,14 @@ interface SongDao {
     """)
     fun getSongs(): Flow<List<LocalSong>>
 
+    @Query("""
+    SELECT *
+    FROM songs
+    ORDER BY dateAdded DESC
+    LIMIT 400
+    """)
+    fun recentlyAddedSongs(): Flow<List<LocalSong>>
+
     @Upsert
     suspend fun upsertSongs(songs: List<LocalSong>)
 

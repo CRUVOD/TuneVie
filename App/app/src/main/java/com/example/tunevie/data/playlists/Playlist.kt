@@ -30,5 +30,5 @@ data class Playlist(
 {
     val isEditable: Boolean get() = type == PlaylistType.User
 
-    val isSortable: Boolean get() = !((builtInType == BuiltInPlaylistType.MostPlayed) || (builtInType == BuiltInPlaylistType.RecentlyPlayed))
+    val isSortable: Boolean get() = !((builtInType == BuiltInPlaylistType.MostPlayed) || (builtInType == BuiltInPlaylistType.RecentlyPlayed)|| (builtInType == BuiltInPlaylistType.RecentlyAdded))
 }

@@ -229,7 +229,15 @@ class PlaylistRepository(
                             songs = songs
                         )
                     }
-
+            PlaylistType.BuiltIn if playlist.builtInType == BuiltInPlaylistType.RecentlyAdded ->
+                musicRepository
+                    .recentlyAddedSongs()
+                    .map { songs ->
+                        PlaylistWithSongs(
+                            playlist = playlist,
+                            songs = songs
+                        )
+                    }
             else -> playlistSongs(playlist.id)
         }
     }

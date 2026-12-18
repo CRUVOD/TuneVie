@@ -95,12 +95,8 @@ fun CollectionsScreen(
 
     if (showCreateCollectionDialog) {
         AlertDialog(
-            onDismissRequest = {
-                showCreateCollectionDialog = false
-            },
-            title = {
-                Text("Create Collection")
-            },
+            onDismissRequest = { showCreateCollectionDialog = false },
+            title = { Text("Create Collection") },
             text = {
                 OutlinedTextField(
                     value = collectionName,

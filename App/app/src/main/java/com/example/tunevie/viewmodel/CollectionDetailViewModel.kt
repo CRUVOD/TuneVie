@@ -25,8 +25,6 @@ class CollectionDetailViewModel(private val repository: PlaylistRepository) : Vi
     )
         private set
 
-    private var currentCollectionId = PlaylistConstants.DEFAULT_COLLECTION_ID
-
     private var currentJob: Job? = null
 
     fun loadCollection(collection: PlaylistCollection)
@@ -43,12 +41,8 @@ class CollectionDetailViewModel(private val repository: PlaylistRepository) : Vi
         currentJob =
             viewModelScope.launch {
                 repository
-                    .playlistsForCollection(
-                        collection.id
-                    )
-                    .collect {
-                        uiState = uiState.copy(playlists = it)
-                    }
+                    .playlistsForCollection(collection.id)
+                    .collect { uiState = uiState.copy(playlists = it) }
             }
     }
 
@@ -56,7 +50,7 @@ class CollectionDetailViewModel(private val repository: PlaylistRepository) : Vi
     {
         viewModelScope.launch {
             repository.createPlaylist(
-                collectionId = currentCollectionId,
+                collectionId = uiState.collectionId,
                 name = name
             )
         }

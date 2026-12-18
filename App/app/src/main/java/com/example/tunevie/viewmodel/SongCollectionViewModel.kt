@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.example.tunevie.ui.components.sort.sorted
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val SEARCH_DEBOUNCE_MS = 300L
 
@@ -59,7 +60,7 @@ internal class SongCollectionSongs
     {
         searchJob?.cancel()
         searchJob = scope.launch {
-            delay(SEARCH_DEBOUNCE_MS)
+            delay(SEARCH_DEBOUNCE_MS.milliseconds)
             searchQuery = query
             onApplied()
         }

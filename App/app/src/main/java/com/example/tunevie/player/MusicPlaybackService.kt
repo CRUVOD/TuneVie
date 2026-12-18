@@ -21,7 +21,10 @@ class MusicPlaybackService : MediaSessionService() {
     override fun onCreate()
     {
         super.onCreate()
-        player = ExoPlayer.Builder(this).build()
+        player =
+            ExoPlayer.Builder(this)
+                .setHandleAudioBecomingNoisy(true)
+                .build()
 
         mediaSession = MediaSession.Builder(this, player).build()
     }

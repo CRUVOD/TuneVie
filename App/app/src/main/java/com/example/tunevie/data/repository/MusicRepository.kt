@@ -85,6 +85,11 @@ class MusicRepository(
         return dao.searchGenres(query)
     }
 
+    fun recentlyAddedSongs(): Flow<List<LocalSong>>
+    {
+        return dao.recentlyAddedSongs()
+    }
+
     suspend fun downloadSong(remoteSong: LibrarySongDTO)
     {
         val file = downloadService.downloadSong(remoteSong.id)
@@ -114,6 +119,10 @@ class MusicRepository(
         return try {
             retriever.setDataSource(audioFile.absolutePath)
             retriever.embeddedPicture
+        }
+        catch (exception: Exception) {
+            Log.d("MusicRepository", "Failed to extract artwork from ${audioFile.absolutePath}", exception)
+            throw exception
         }
         finally { retriever.release() }
     }
@@ -148,11 +157,25 @@ class MusicRepository(
                 remoteSong.id
             )
 
+        val artworkPath =
+            extractArtwork(file)
+                ?.let { saveArtwork(remoteSong.id, it) }
+
         dao.upsertSongs(
             listOf(
                 localSong.copy(
+                    title = remoteSong.title,
+                    artist = remoteSong.artist,
+                    albumArtist = remoteSong.albumArtist,
+                    album = remoteSong.album,
+                    genre = remoteSong.genre,
+                    durationMs = remoteSong.durationMs,
+                    year = remoteSong.year,
+                    bpm = remoteSong.BPM,
+                    dateAdded = remoteSong.dateAdded,
                     checksum = remoteSong.checksum,
                     localPath = file.absolutePath,
+                    artworkPath = artworkPath,
                     downloaded = true
                 )
             )
@@ -295,7 +318,7 @@ class MusicRepository(
                     year = remote.year,
                     bpm = remote.BPM,
                     dateAdded = remote.dateAdded,
-                    checksum = remote.checksum,
+                    checksum = if (existing == null) remote.checksum else existing.checksum,
                     localPath = existing?.localPath,
                     artworkPath = existing?.artworkPath,
                     downloaded = existing?.downloaded ?: false

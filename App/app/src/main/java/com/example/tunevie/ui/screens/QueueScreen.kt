@@ -115,7 +115,7 @@ fun QueueScreen(
                 FilledTonalIconButton(
                     onClick = {
                         coroutineScope.launch {
-                            listState.animateScrollToItem(currentSongIndex)
+                            listState.scrollToItem(currentSongIndex)
                         }
                     },
                     enabled = currentSongIndex >= 0

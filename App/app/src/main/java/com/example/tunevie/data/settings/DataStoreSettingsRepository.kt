@@ -8,7 +8,7 @@ import androidx.datastore.preferences.core.Preferences
 import kotlinx.coroutines.flow.first
 
 private const val DEFAULT_BASE_URL =
-    "http://192.168.1.104:8080/"
+    "http://1.1.1.1//8080"
 
 class DataStoreSettingsRepository(
     private val dataStore:
